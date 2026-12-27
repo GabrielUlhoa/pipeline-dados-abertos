@@ -4,13 +4,14 @@
 -- original segue adiante para a quarentena.
 with bruto as (
     select
-        arquivo_url,
+        arquivo_id,
         linha,
         nullif(upper(trim(regiao)), '') as regiao,
         nullif(upper(trim(uf)), '') as uf,
         nullif(upper(trim(regexp_replace(municipio, '\s+', ' ', 'g'))), '') as municipio,
         nullif(upper(trim(regexp_replace(revenda, '\s+', ' ', 'g'))), '') as revenda,
-        nullif(regexp_replace(cnpj, '\D', '', 'g'), '') as cnpj,
+        -- O CNPJ pode ter letras nas 12 primeiras posições desde julho de 2026.
+        nullif(regexp_replace(upper(cnpj), '[^A-Z0-9]', '', 'g'), '') as cnpj,
         nullif(upper(trim(rua)), '') as rua,
         nullif(upper(trim(numero)), '') as numero,
         nullif(upper(trim(complemento)), '') as complemento,
@@ -27,8 +28,13 @@ with bruto as (
 
 select
     * exclude (revenda),
-    -- Razão social de empresário individual pode terminar com o CPF do titular.
-    trim(regexp_replace(revenda, '\d{3}\.?\d{3}\.?\d{3}-?\d{2}', '[CPF REMOVIDO]', 'g')) as revenda,
+    -- Razão social de empresário individual pode terminar com o CPF do titular, às vezes sem
+    -- os zeros à esquerda.
+    trim(
+        regexp_replace(
+            revenda, '\d{3}\.?\d{3}\.?\d{3}-?\d{2}|\d{9,10}\s*$', '[CPF REMOVIDO]', 'g'
+        )
+    ) as revenda,
     cast(try_strptime(data_coleta_texto, '%d/%m/%Y') as date) as data_coleta,
     -- Só vírgula decimal: um "6.790" ambíguo deve ir para a quarentena, não ser adivinhado.
     case

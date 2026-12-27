@@ -11,6 +11,8 @@ from anp_pipeline.http import Cliente
 
 GLP_AGOSTO = "shpc/dsan/2026/08-dados-abertos-precos-2026-08-glp.csv"
 
+ID_GLP_AGOSTO = "mensal/glp/2026-08"
+
 
 def originais(config):
     return {p for p in config.bronze.rglob("*") if p.is_file() and p.suffix != ".json"}
@@ -19,7 +21,7 @@ def originais(config):
 def test_bronze_guarda_original_url_data_e_hash(config, fonte):
     resultado = ingerir(config)
     assert (resultado.novos, resultado.inalterados) == (8, 0)
-    versao = versoes_vigentes(config.bronze)[fonte.url(GLP_AGOSTO)]
+    versao = versoes_vigentes(config.bronze)[ID_GLP_AGOSTO]
     conteudo = (config.bronze / versao.caminho).read_bytes()
     assert conteudo == (fonte.pasta / GLP_AGOSTO).read_bytes()
     assert versao.sha256 == hashlib.sha256(conteudo).hexdigest()
@@ -37,20 +39,31 @@ def test_segunda_ingestao_nao_grava_nada_novo(config, forcar):
 
 def test_revisao_da_fonte_vira_nova_versao_e_preserva_a_antiga(config, fonte):
     ingerir(config)
-    url = fonte.url(GLP_AGOSTO)
-    antiga = versoes_vigentes(config.bronze)[url]
+    antiga = versoes_vigentes(config.bronze)[ID_GLP_AGOSTO]
     original = (fonte.pasta / GLP_AGOSTO).read_bytes()
     (fonte.pasta / GLP_AGOSTO).write_bytes(original + original.splitlines(True)[-1])
     assert ingerir(config).novos == 1
-    nova = versoes_vigentes(config.bronze)[url]
+    nova = versoes_vigentes(config.bronze)[ID_GLP_AGOSTO]
     assert nova.sha256 != antiga.sha256
     assert (config.bronze / antiga.caminho).exists()
 
     # A fonte desfaz a revisão: a versão antiga volta a valer, com a data original.
     (fonte.pasta / GLP_AGOSTO).write_bytes(original)
     ingerir(config)
-    atual = versoes_vigentes(config.bronze)[url]
+    atual = versoes_vigentes(config.bronze)[ID_GLP_AGOSTO]
     assert (atual.sha256, atual.coletado_em) == (antiga.sha256, antiga.coletado_em)
+
+
+def test_link_renomeado_continua_sendo_o_mesmo_arquivo(config, fonte):
+    ingerir(config)
+    novo = GLP_AGOSTO.replace("-glp.csv", "-glp-corrigido.csv")
+    (fonte.pasta / GLP_AGOSTO).rename(fonte.pasta / novo)
+    pagina = fonte.pasta / "index.html"
+    pagina.write_text(pagina.read_text(encoding="utf-8").replace(GLP_AGOSTO, novo), "utf-8")
+    assert ingerir(config).novos == 0
+    vigentes = versoes_vigentes(config.bronze)
+    assert len(vigentes) == 8
+    assert vigentes[ID_GLP_AGOSTO].url == fonte.url(novo)
 
 
 def test_mudanca_de_mesmo_tamanho_exige_forcar(config, fonte):

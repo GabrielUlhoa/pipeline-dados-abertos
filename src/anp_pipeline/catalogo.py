@@ -48,6 +48,11 @@ class Arquivo:
         return f"{self.inicio[:4]}-S{1 if self.inicio.endswith('01') else 2}"
 
     @property
+    def arquivo_id(self) -> str:
+        """Identidade estável: a ANP já renomeou links, então a URL não serve de chave."""
+        return f"{self.tipo}/{self.grupo}/{self.referencia}"
+
+    @property
     def nome(self) -> str:
         return self.url.rsplit("/", 1)[-1]
 
@@ -87,7 +92,11 @@ def ler_catalogo(html: str, pagina_url: str) -> list[Arquivo]:
         if arquivo is None:
             log.warning("Link de dados não reconhecido, ignorado: %r -> %s", texto, url)
             continue
-        arquivos[url] = arquivo
+        if (anterior := arquivos.get(arquivo.arquivo_id)) and anterior.url != url:
+            raise ErroCatalogo(
+                f"Dois links para o mesmo período ({arquivo.arquivo_id}): {anterior.url} e {url}."
+            )
+        arquivos[arquivo.arquivo_id] = arquivo
     if not arquivos:
         raise ErroCatalogo(
             f"Nenhum arquivo de preços encontrado em {pagina_url}. "
@@ -138,7 +147,9 @@ def definir_periodo(
     return inicio, fim
 
 
-def selecionar(catalogo: list[Arquivo], inicio: str, fim: str) -> list[Arquivo]:
+def selecionar(
+    catalogo: list[Arquivo], inicio: str, fim: str, aceitar_lacunas: bool = False
+) -> list[Arquivo]:
     """Menor conjunto de arquivos que cobre o período, sem baixar o mesmo dado duas vezes.
 
     Usa o semestral quando o semestre inteiro está no período; nas pontas usa os mensais.
@@ -166,7 +177,13 @@ def selecionar(catalogo: list[Arquivo], inicio: str, fim: str) -> list[Arquivo]:
     if not escolhidos:
         raise ErroCatalogo(f"A ANP não publica arquivos para o período {inicio} a {fim}.")
     if faltantes:
-        log.warning("Sem arquivo publicado para: %s", ", ".join(faltantes))
+        lista = ", ".join(faltantes)
+        if not aceitar_lacunas:
+            raise ErroCatalogo(
+                f"Sem arquivo publicado para: {lista}. Verifique a página da ANP; para seguir "
+                "mesmo assim, defina ANP_ACEITAR_LACUNAS=sim."
+            )
+        log.warning("Seguindo sem arquivo publicado para: %s", lista)
     return sorted(escolhidos)
 
 

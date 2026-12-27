@@ -6,6 +6,12 @@ with limites as (
     from {{ ref('silver_precos') }}
 ),
 
+-- Período coberto pelos arquivos carregados. A pesquisa é feita de segunda a sexta (sábado e
+-- domingo são residuais), então a semana está completa se esses cinco dias estão cobertos.
+cobertura as (
+    select min(inicio) as inicio, max(fim) as fim from {{ source('bronze', 'arquivos') }}
+),
+
 dias as (
     select cast(unnest(generate_series(primeiro, ultimo, interval 1 day)) as date) as data
     from limites
@@ -22,5 +28,8 @@ select
         dayofweek(data) + 1
     ] as dia_semana,
     {{ inicio_semana('data') }} as semana_inicio,
-    cast({{ inicio_semana('data') }} + 6 as date) as semana_fim
+    cast({{ inicio_semana('data') }} + 6 as date) as semana_fim,
+    {{ inicio_semana('data') }} + 1 >= c.inicio
+    and {{ inicio_semana('data') }} + 5 <= c.fim as semana_completa
 from dias
+cross join cobertura as c

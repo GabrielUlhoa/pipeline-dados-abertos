@@ -8,9 +8,12 @@ sources:
       - name: arquivos
         description: Um registro por arquivo vigente, com URL, data de coleta e hash do original.
         columns:
+          - name: arquivo_id
+            description: Tipo, grupo e período do arquivo. Não muda se a ANP renomear o link.
+            data_tests: [unique, not_null]
           - name: url
             description: Endereço de origem no portal da ANP.
-            data_tests: [unique, not_null]
+            data_tests: [not_null]
           - name: sha256
             description: Hash do arquivo original, conferido antes de cada carga.
             data_tests: [not_null]
@@ -22,8 +25,8 @@ sources:
       - name: precos_brutos
         description: Linhas originais, sem conversão de tipo.
         columns:
-          - name: arquivo_url
+          - name: arquivo_id
             data_tests:
               - not_null
               - relationships:
-                  arguments: {to: "source('bronze', 'arquivos')", field: url}
+                  arguments: {to: "source('bronze', 'arquivos')", field: arquivo_id}

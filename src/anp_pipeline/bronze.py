@@ -2,7 +2,7 @@
 
 Cada versão de um arquivo fica em bronze/<tipo>/<grupo>/<referência>/<sha>__<nome>, ao lado
 de um .json de metadados. Uma revisão publicada pela ANP vira um arquivo novo; nada é
-sobrescrito. A versão vigente de uma URL é a verificada por último.
+sobrescrito. A versão vigente de um período é a verificada por último, mesmo que a URL mude.
 """
 
 import json
@@ -10,7 +10,7 @@ import logging
 import os
 import uuid
 from concurrent.futures import ThreadPoolExecutor
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 
@@ -36,6 +36,10 @@ class Versao:
     verificado_em: str
     caminho: str  # relativo à pasta bronze
 
+    @property
+    def arquivo_id(self) -> str:
+        return f"{self.tipo}/{self.grupo}/{self.referencia}"
+
 
 @dataclass(frozen=True)
 class ResultadoIngestao:
@@ -49,9 +53,9 @@ def versoes_vigentes(pasta: Path) -> dict[str, Versao]:
     vigentes: dict[str, Versao] = {}
     for meta in sorted(pasta.glob("*/*/*/*.json")):
         versao = Versao(**json.loads(meta.read_text(encoding="utf-8")))
-        atual = vigentes.get(versao.url)
+        atual = vigentes.get(versao.arquivo_id)
         if atual is None or versao.verificado_em > atual.verificado_em:
-            vigentes[versao.url] = versao
+            vigentes[versao.arquivo_id] = versao
     return vigentes
 
 
@@ -60,7 +64,7 @@ def ingerir(config: Config, forcar: bool = False) -> ResultadoIngestao:
     cliente = Cliente(config)
     catalogo = ler_catalogo(cliente.texto(config.pagina_url), config.pagina_url)
     periodo = definir_periodo(catalogo, config.meses, config.periodo_inicio, config.periodo_fim)
-    arquivos = selecionar(catalogo, *periodo)
+    arquivos = selecionar(catalogo, *periodo, config.aceitar_lacunas)
     log.info(
         "Catálogo com %d arquivos; período %s a %s usa %d", len(catalogo), *periodo, len(arquivos)
     )
@@ -68,7 +72,9 @@ def ingerir(config: Config, forcar: bool = False) -> ResultadoIngestao:
 
     def tarefa(arquivo: Arquivo) -> int | ErroDownload:
         try:
-            return _coletar(cliente, config.bronze, arquivo, conhecidas.get(arquivo.url), forcar)
+            return _coletar(
+                cliente, config.bronze, arquivo, conhecidas.get(arquivo.arquivo_id), forcar
+            )
         except ErroDownload as erro:
             log.error("%s", erro)
             return erro
@@ -97,10 +103,11 @@ def _coletar(
     diretorio.mkdir(parents=True, exist_ok=True)
     temporario = diretorio / f".{uuid.uuid4().hex}.parcial"
     try:
-        tamanho = conhecida.bytes if conhecida and not forcar else None
+        mesma_url = conhecida is not None and conhecida.url == arquivo.url
+        tamanho = conhecida.bytes if conhecida and mesma_url and not forcar else None
         baixado = cliente.baixar(arquivo.url, temporario, tamanho)
         if conhecida and (baixado is None or baixado.sha256 == conhecida.sha256):
-            _gravar_meta(pasta, Versao(**{**asdict(conhecida), "verificado_em": agora}))
+            _gravar_meta(pasta, replace(conhecida, url=arquivo.url, verificado_em=agora))
             log.info("Sem mudança: %s %s", arquivo.referencia, arquivo.nome)
             return 0
         assert baixado is not None

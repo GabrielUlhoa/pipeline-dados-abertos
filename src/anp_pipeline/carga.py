@@ -43,14 +43,15 @@ BLOCO = 1024 * 1024
 DDL = f"""
 create schema if not exists bronze;
 create table if not exists bronze.arquivos (
-    url varchar primary key, tipo varchar not null, grupo varchar not null,
+    arquivo_id varchar primary key, url varchar not null,
+    tipo varchar not null, grupo varchar not null,
     referencia varchar not null, inicio date not null, fim date not null,
     sha256 varchar not null, bytes bigint not null, coletado_em timestamptz not null,
     encoding varchar not null, separador varchar not null, linhas bigint not null,
     carregado_em timestamptz not null default now()
 );
 create table if not exists bronze.precos_brutos (
-    arquivo_url varchar not null, linha bigint not null,
+    arquivo_id varchar not null, linha bigint not null,
     {", ".join(f"{coluna} varchar" for coluna in COLUNAS.values())}
 );
 """
@@ -75,10 +76,15 @@ def carregar(config: Config) -> int:
         raise ErroPipeline("A bronze está vazia. Execute a ingestão primeiro.")
     with conectar(config) as con:
         con.execute(DDL)
-        carregados = dict(con.execute("select url, sha256 from bronze.arquivos").fetchall())
-        pendentes = [v for v in vigentes.values() if carregados.get(v.url) != v.sha256]
-        for versao in sorted(pendentes, key=lambda v: (v.inicio, v.url)):
+        carregados = dict(con.execute("select arquivo_id, sha256 from bronze.arquivos").fetchall())
+        pendentes = [v for v in vigentes.values() if carregados.get(v.arquivo_id) != v.sha256]
+        for versao in sorted(pendentes, key=lambda v: (v.inicio, v.arquivo_id)):
             _carregar_arquivo(con, config.bronze, versao)
+        # O conteúdo pode ser o mesmo com o link renomeado: mantém a URL atual registrada.
+        con.executemany(
+            "update bronze.arquivos set url = ? where arquivo_id = ? and url <> ?",
+            [[v.url, v.arquivo_id, v.url] for v in vigentes.values()],
+        )
     log.info(
         "%d arquivos carregados; %d já estavam em dia",
         len(pendentes),
@@ -95,34 +101,37 @@ def _carregar_arquivo(con: duckdb.DuckDBPyConnection, pasta: Path, versao: Versa
         encoding = _converter_para_utf8(caminho, utf8)
         cabecalho, separador = _validar_cabecalho(utf8, caminho.name)
         colunas = ", ".join(cabecalho)
+        chave = [versao.arquivo_id]
         con.execute("begin")
         try:
             # Substituir o arquivo inteiro na mesma transação torna a carga idempotente.
-            con.execute("delete from bronze.precos_brutos where arquivo_url = ?", [versao.url])
-            con.execute("delete from bronze.arquivos where url = ?", [versao.url])
+            con.execute("delete from bronze.precos_brutos where arquivo_id = ?", chave)
+            con.execute("delete from bronze.arquivos where arquivo_id = ?", chave)
             con.execute(
                 f"""
                 insert into bronze.precos_brutos by name
-                select ? as arquivo_url, row_number() over () + 1 as linha, {colunas}
+                select ? as arquivo_id, row_number() over () + 1 as linha, {colunas}
                 from read_csv(?, delim = ?, quote = '"', escape = '"', header = false, skip = 1,
                               auto_detect = false, null_padding = false, strict_mode = true,
                               columns = {{{", ".join(f"'{c}': 'VARCHAR'" for c in cabecalho)}}})
                 """,
-                [versao.url, str(utf8), separador],
+                [versao.arquivo_id, str(utf8), separador],
             )
             (linhas,) = con.execute(
-                "select count(*) from bronze.precos_brutos where arquivo_url = ?", [versao.url]
+                "select count(*) from bronze.precos_brutos where arquivo_id = ?",
+                [versao.arquivo_id],
             ).fetchone()
             if linhas == 0:
                 raise ErroEsquema(f"{caminho.name}: o arquivo só tem cabeçalho, sem dados.")
             con.execute(
                 """
                 insert into bronze.arquivos
-                    (url, tipo, grupo, referencia, inicio, fim, sha256, bytes, coletado_em,
-                     encoding, separador, linhas)
-                values (?, ?, ?, ?, ?::date, last_day(?::date), ?, ?, ?, ?, ?, ?)
+                    (arquivo_id, url, tipo, grupo, referencia, inicio, fim, sha256, bytes,
+                     coletado_em, encoding, separador, linhas)
+                values (?, ?, ?, ?, ?, ?::date, last_day(?::date), ?, ?, ?, ?, ?, ?)
                 """,
                 [
+                    versao.arquivo_id,
                     versao.url,
                     versao.tipo,
                     versao.grupo,

@@ -4,7 +4,8 @@ Recorte de 4 municípios (Niterói, Joinville, Campina Grande e Rio Branco), de 
 de 2026, no mesmo formato dos arquivos da ANP. Gerado por `scripts/gerar_amostra.py`.
 
 - **Reais:** preço, data, produto, bandeira e município.
-- **Fictícios:** razão social, CNPJ e endereço. "FULANO DE TAL" usa um CPF de teste conhecido.
+- **Fictícios:** razão social, CNPJ e endereço. "FULANO" e "BELTRANO DE TAL" usam números
+  de teste, e um posto usa o CNPJ alfanumérico de exemplo da Receita Federal.
 
 Defeitos incluídos de propósito no arquivo de gasolina e etanol de agosto: 4 linhas vazias,
 3 duplicatas idênticas e 1 registro para cada um destes casos: preço conflitante, vírgula

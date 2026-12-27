@@ -92,6 +92,15 @@ def catalogo():
     return itens
 
 
+def test_dois_links_para_o_mesmo_periodo_falham():
+    html = pagina(
+        (f"{BASE}/dsan/2026/05-glp.csv", "Maio de 2026"),
+        (f"{BASE}/dsan/2026/06-glp.csv", "Maio de 2026"),
+    )
+    with pytest.raises(ErroCatalogo, match="mensal/glp/2026-05"):
+        ler_catalogo(html, BASE)
+
+
 def test_periodo_padrao_termina_no_ultimo_mes_completo(catalogo):
     # Gasolina de setembro já saiu, mas os outros grupos ainda não.
     parcial = [*catalogo, mensal("gasolina-etanol", "2026-09")]
@@ -118,9 +127,11 @@ def test_sem_mensal_recorre_ao_semestral_que_contem_o_mes(catalogo):
     assert [(a.tipo, a.referencia) for a in escolhidos] == [("semestral", "2020-S1")] * 2
 
 
-def test_mes_sem_arquivo_gera_aviso_e_periodo_vazio_falha(catalogo, caplog):
-    with caplog.at_level(logging.WARNING):
+def test_mes_sem_arquivo_falha_a_menos_que_lacunas_sejam_aceitas(catalogo, caplog):
+    with pytest.raises(ErroCatalogo, match=r"glp 2020-07.*ANP_ACEITAR_LACUNAS"):
         selecionar(catalogo, "2020-06", "2020-07")
+    with caplog.at_level(logging.WARNING):
+        assert selecionar(catalogo, "2020-06", "2020-07", aceitar_lacunas=True)
     assert "glp 2020-07" in caplog.text
     with pytest.raises(ErroCatalogo, match="não publica arquivos"):
         selecionar(catalogo, "1999-01", "1999-02")

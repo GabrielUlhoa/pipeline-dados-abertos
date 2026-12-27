@@ -22,6 +22,7 @@ class Config:
     meses: int = 24
     periodo_inicio: str | None = None
     periodo_fim: str | None = None
+    aceitar_lacunas: bool = False
     timeout_conexao: float = 10.0
     timeout_leitura: float = 60.0
     tentativas: int = 4
@@ -51,6 +52,7 @@ class Config:
             "meses": int,
             "periodo_inicio": _mes,
             "periodo_fim": _mes,
+            "aceitar_lacunas": _sim_ou_nao,
             "timeout_conexao": float,
             "timeout_leitura": float,
             "tentativas": int,
@@ -75,6 +77,14 @@ class Config:
             if getattr(config, campo) < 1:
                 raise ErroPipeline(f"ANP_{campo.upper()} deve ser maior que zero")
         return config
+
+
+def _sim_ou_nao(valor: str) -> bool:
+    opcoes = {"sim": True, "true": True, "1": True, "nao": False, "não": False, "false": False}
+    opcoes["0"] = False
+    if valor.lower() not in opcoes:
+        raise ValueError("use sim ou não")
+    return opcoes[valor.lower()]
 
 
 def _mes(valor: str) -> str:

@@ -33,7 +33,7 @@ with avaliados as (
             ], lambda motivo: motivo is not null)
         end as motivos_linha
     from {{ ref('stg_anp__precos') }} as p
-    inner join {{ source('bronze', 'arquivos') }} as a on p.arquivo_url = a.url
+    inner join {{ source('bronze', 'arquivos') }} as a on p.arquivo_id = a.arquivo_id
     left join {{ ref('ufs') }} as u on p.uf = u.uf and p.regiao = u.regiao
     left join {{ ref('produtos') }} as r on p.produto = r.produto
     left join {{ ref('faixas_preco') }} as f
@@ -53,7 +53,7 @@ ordenados as (
         order by
             case tipo_arquivo when 'semestral' then 0 else 1 end,
             coletado_em desc,
-            arquivo_url,
+            arquivo_id,
             linha
     )
 )

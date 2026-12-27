@@ -74,7 +74,7 @@ def extrair() -> dict[tuple, list[list[str]]]:
             with base as (
                 select a.tipo, a.grupo, a.referencia, p.*,
                        regexp_replace(p.cnpj, '\\D', '', 'g') as documento
-                from bronze.precos_brutos p join bronze.arquivos a on a.url = p.arquivo_url
+                from bronze.precos_brutos p join bronze.arquivos a on a.arquivo_id = p.arquivo_id
                 where ({locais}) and a.referencia in ('2026-S1', '2026-07', '2026-08')
             ),
             escolhidos as (
@@ -130,7 +130,8 @@ def incluir_defeitos(arquivos: dict[tuple, list[list[str]]]) -> None:
         com(bandeira=""),
     ]
     agosto += [[""] * len(COLUNAS) for _ in range(4)]  # como no 1º semestre de 2025
-    # Um posto que troca de bandeira em agosto e uma razão social com CPF (de teste).
+    # Um posto que troca de bandeira em agosto e razões sociais com CPF de teste, uma delas
+    # sem o zero à esquerda. Um posto usa o CNPJ alfanumérico do exemplo da Receita Federal.
     trocado = next(linha[COL["cnpj"]] for linha in agosto if linha[COL["bandeira"]] == "IPIRANGA")
     for (_, grupo, referencia), linhas in arquivos.items():
         for linha in linhas:
@@ -138,9 +139,13 @@ def incluir_defeitos(arquivos: dict[tuple, list[list[str]]]) -> None:
                 linha[COL["bandeira"]] = "BRANCA"
             if linha[COL["cnpj"]] == formatar(cnpj_ficticio(2)):
                 linha[COL["revenda"]] = "FULANO DE TAL 11122233396"
+            if linha[COL["cnpj"]] == formatar(cnpj_ficticio(3)):
+                linha[COL["revenda"]] = "BELTRANO DE TAL 1234567890"
+            if linha[COL["cnpj"]] == formatar(cnpj_ficticio(4)):
+                linha[COL["cnpj"]] = " 12.ABC.345/01DE-35"
     # Variações reais de formato: CNPJ só com dígitos e unidade "m3".
     for linha in arquivos[("semestral", "ca", "2026-S1")]:
-        linha[COL["cnpj"]] = "".join(c for c in linha[COL["cnpj"]] if c.isdigit())
+        linha[COL["cnpj"]] = "".join(c for c in linha[COL["cnpj"]] if c.isalnum())
         linha[COL["unidade"]] = linha[COL["unidade"]].replace("m³", "m3")
 
 

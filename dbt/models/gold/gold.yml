@@ -12,6 +12,11 @@ models:
       - name: semana_inicio
         description: Domingo que abre a semana da pesquisa.
         data_tests: [not_null]
+      - name: semana_completa
+        description: >
+          Falso nas semanas cortadas pelo início ou fim dos arquivos (ex.: o mês acaba numa
+          segunda-feira). As análises semanais devem usar só as completas.
+        data_tests: [not_null]
 
   - name: dim_localidade
     description: Municípios pesquisados, com UF e região. A fonte não traz código IBGE.
@@ -85,5 +90,5 @@ models:
       - name: preco_atipico
         description: >
           Preço mais de 30% distante da mediana da UF e do produto na semana. É um alerta, não
-          rejeição: a maioria vem de praças caras de verdade, como São Paulo e Macaé.
+          rejeição: a maior concentração está em praças caras, como São Paulo e Barueri.
         data_tests: [not_null]

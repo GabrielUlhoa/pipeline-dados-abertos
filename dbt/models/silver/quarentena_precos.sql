@@ -1,19 +1,11 @@
+-- Os campos vêm da bronze, sem nenhuma padronização: é o que a ANP publicou.
 select
-    {{ chave(['arquivo_url', 'linha']) }} as rejeicao_id,
-    arquivo_url,
-    linha,
-    motivos[1] as motivo_principal,
-    motivos,
-    regiao,
-    uf,
-    municipio,
-    cnpj,
-    revenda,
-    produto,
-    unidade,
-    bandeira,
-    data_coleta_texto,
-    valor_venda_texto,
-    coletado_em
-from {{ ref('int_precos_classificados') }}
-where situacao = 'quarentena'
+    {{ chave(['c.arquivo_id', 'c.linha']) }} as rejeicao_id,
+    c.motivos[1] as motivo_principal,
+    c.motivos,
+    c.coletado_em,
+    b.*
+from {{ ref('int_precos_classificados') }} as c
+inner join {{ source('bronze', 'precos_brutos') }} as b
+    on c.arquivo_id = b.arquivo_id and c.linha = b.linha
+where c.situacao = 'quarentena'

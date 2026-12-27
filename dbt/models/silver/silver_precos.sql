@@ -17,7 +17,7 @@ select
     unidade,
     preco_venda,
     preco_compra,
-    arquivo_url,
+    arquivo_id,
     linha,
     coletado_em
 from {{ ref('int_precos_classificados') }}
