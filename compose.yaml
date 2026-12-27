@@ -1,0 +1,18 @@
+services:
+  pipeline:
+    build: .
+    image: pipeline-dados-abertos
+    # Quem não usa UID 1000 define HOST_UID e HOST_GID no .env (veja .env.example).
+    user: "${HOST_UID:-1000}:${HOST_GID:-1000}"
+    environment:
+      ANP_MESES:
+      ANP_PERIODO_INICIO:
+      ANP_PERIODO_FIM:
+      ANP_DOWNLOADS_PARALELOS:
+      ANP_TENTATIVAS:
+      ANP_TIMEOUT_CONEXAO:
+      ANP_TIMEOUT_LEITURA:
+      ANP_DUCKDB_MEMORIA:
+      ANP_DUCKDB_THREADS:
+    volumes:
+      - ./data:/app/data

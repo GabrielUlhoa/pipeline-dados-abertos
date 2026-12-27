@@ -1,0 +1,11 @@
+*
+!requirements.txt
+!pyproject.toml
+!src
+!dbt
+!consultas
+!sample_data
+**/__pycache__
+**/*.egg-info
+dbt/target
+dbt/logs

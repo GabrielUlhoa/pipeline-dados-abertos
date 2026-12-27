@@ -1,0 +1,46 @@
+name: Atualização dos dados
+
+# DESATIVADO: o agendamento está comentado. Para ativar, descomente as duas linhas de
+# "schedule". Enquanto isso, o workflow só roda manualmente (Actions > Run workflow).
+on:
+  workflow_dispatch:
+  # schedule:
+  #   - cron: "0 9 * * 1" # segundas, 6h em Brasília
+
+permissions:
+  contents: read
+
+concurrency:
+  group: atualizacao
+  cancel-in-progress: false
+
+jobs:
+  atualizar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - name: Definir o dono dos arquivos de saída
+        run: printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+      # A bronze fica em cache entre execuções, para baixar só o que mudou. O banco é
+      # refeito a partir dela. Se o cache expirar, o pipeline baixa tudo de novo.
+      - name: Restaurar a bronze
+        uses: actions/cache/restore@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+          restore-keys: bronze-
+      - run: docker compose run --rm --build pipeline
+      - run: docker compose run --rm pipeline consultas
+      - name: Guardar a bronze
+        if: success() || failure()
+        uses: actions/cache/save@v4
+        with:
+          path: data/bronze
+          key: bronze-${{ github.run_id }}
+      - name: Publicar os relatórios
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorios
+          path: data/relatorios
+          retention-days: 30

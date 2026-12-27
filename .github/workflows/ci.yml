@@ -1,0 +1,53 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  testes:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-dev.txt
+      - run: pip install --no-deps -e .
+      - name: Lint
+        run: |
+          ruff check .
+          ruff format --check .
+      - name: Testes, com dbt build sobre a amostra
+        run: pytest --cov=anp_pipeline --cov-report=term-missing
+
+  docker:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Definir o dono dos arquivos de saída
+        run: printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" > .env
+      - run: docker compose build
+      - name: Pipeline completo sobre a amostra, sem internet
+        run: docker run --rm --network none --user "$(id -u):$(id -g)" -v "$PWD/data:/app/data" pipeline-dados-abertos --amostra
+      - name: Segunda execução não muda as contagens
+        run: |
+          contagens() { jq 'del(.segundos, .arquivos_novos, .bytes_baixados)' data/amostra/relatorios/ultima_execucao.json; }
+          contagens > antes.json
+          docker compose run --rm pipeline --amostra
+          contagens > depois.json
+          diff antes.json depois.json
+          jq -e '.arquivos_novos == 0' data/amostra/relatorios/ultima_execucao.json
+      - run: docker compose run --rm pipeline consultas --amostra
