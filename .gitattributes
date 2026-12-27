@@ -2,3 +2,5 @@
 *.pdf binary
 *.png binary
 *.parquet binary
+# Amostra idêntica byte a byte ao formato da ANP (CRLF e um arquivo em Windows-1252).
+sample_data/shpc/** -text -diff
