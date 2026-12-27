@@ -23,7 +23,8 @@ playwright-report/
 test-results/
 
 # Dados e artefatos (amostras pequenas ficam em sample_data/)
-/data/
+/data/*
+!/data/.gitkeep
 *.duckdb
 *.duckdb.wal
 *.sqlite3
