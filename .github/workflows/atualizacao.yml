@@ -19,13 +19,13 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Definir o dono dos arquivos de saída
         run: printf 'HOST_UID=%s\nHOST_GID=%s\n' "$(id -u)" "$(id -g)" > .env
       # A bronze fica em cache entre execuções, para baixar só o que mudou. O banco é
       # refeito a partir dela. Se o cache expirar, o pipeline baixa tudo de novo.
       - name: Restaurar a bronze
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: data/bronze
           key: bronze-${{ github.run_id }}
@@ -34,12 +34,12 @@ jobs:
       - run: docker compose run --rm pipeline consultas
       - name: Guardar a bronze
         if: success() || failure()
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: data/bronze
           key: bronze-${{ github.run_id }}
       - name: Publicar os relatórios
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: relatorios
           path: data/relatorios
