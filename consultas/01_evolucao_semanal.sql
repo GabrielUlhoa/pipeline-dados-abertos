@@ -1,5 +1,5 @@
 -- Como evoluiu o preço de cada combustível no país, semana a semana?
--- Mediana entre postos, com a variação sobre a semana anterior e sobre 52 semanas antes.
+-- Mediana entre postos, só em semanas completas, com a variação sobre a semana anterior e sobre 52 semanas antes.
 with semanal as (
     select
         p.produto,
@@ -11,6 +11,7 @@ with semanal as (
     inner join gold.dim_tempo as t using (tempo_id)
     inner join gold.dim_produto as p using (produto_id)
     inner join gold.dim_posto as d using (posto_id)
+    where t.semana_completa
     group by all
 )
 

@@ -1,6 +1,6 @@
 -- Quanto o consumidor paga a mais por uma bandeira em relação ao posto sem bandeira?
 -- Compara dentro do mesmo município, semana e produto: a média simples misturaria o efeito
--- da marca com o da região em que ela atua. Período: últimas 26 semanas da base.
+-- da marca com o da região em que ela atua. Período: últimas 26 semanas completas.
 with recente as (
     select
         t.semana_inicio,
@@ -16,10 +16,12 @@ with recente as (
     inner join gold.dim_posto as d using (posto_id)
     where
         p.produto in ('GASOLINA', 'ETANOL', 'DIESEL S10')
+        and t.semana_completa
         and t.semana_inicio > (
             select max(t2.semana_inicio) - 26 * 7
             from gold.fato_precos as f2
             inner join gold.dim_tempo as t2 using (tempo_id)
+            where t2.semana_completa
         )
 ),
 

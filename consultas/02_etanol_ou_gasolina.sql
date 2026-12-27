@@ -1,5 +1,5 @@
 -- Em quais municípios o etanol compensa? Regra prática: até 70% do preço da gasolina.
--- Compara os dois preços no mesmo posto e no mesmo dia, nas últimas 4 semanas da base.
+-- Compara os dois preços no mesmo posto e no mesmo dia, nas últimas 4 semanas completas.
 with pares as (
     select
         l.uf,
@@ -15,10 +15,12 @@ with pares as (
     inner join gold.dim_posto as d using (posto_id)
     where
         p.produto in ('ETANOL', 'GASOLINA')
+        and t.semana_completa
         and t.semana_inicio > (
             select max(t2.semana_inicio) - 28
             from gold.fato_precos as f2
             inner join gold.dim_tempo as t2 using (tempo_id)
+            where t2.semana_completa
         )
     group by all
     having etanol is not null and gasolina is not null
