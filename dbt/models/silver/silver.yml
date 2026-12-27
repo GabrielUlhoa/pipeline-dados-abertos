@@ -1,0 +1,97 @@
+version: 2
+
+models:
+  - name: stg_anp__precos
+    description: >
+      Bronze tipada e padronizada: CNPJ só com dígitos, vírgula decimal convertida, "m3" e "m³"
+      unificados e CPF removido da razão social. Mantém todas as linhas.
+
+  - name: int_precos_classificados
+    description: Cada linha da bronze com uma única situação e a lista de motivos de rejeição.
+    columns:
+      - name: situacao
+        description: valido vai para a silver; duplicata é cópia idêntica; quarentena foi rejeitada.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [valido, duplicata, quarentena]}
+
+  - name: silver_precos
+    description: Preços válidos, tipados e sem duplicatas. Um por CNPJ, produto e dia de coleta.
+    data_tests:
+      - combinacao_unica:
+          arguments: {colunas: [cnpj, produto, data_coleta]}
+    columns:
+      - name: preco_id
+        description: Chave determinística de CNPJ, produto e data de coleta.
+        data_tests: [unique, not_null]
+      - name: data_coleta
+        data_tests: [not_null]
+      - name: cnpj
+        description: Só dígitos, com dígitos verificadores conferidos.
+        data_tests: [not_null]
+      - name: municipio
+        data_tests: [not_null]
+      - name: bandeira
+        description: Distribuidora exibida pelo posto; BRANCA significa sem bandeira.
+        data_tests: [not_null]
+      - name: uf
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('ufs'), field: uf}
+      - name: regiao
+        data_tests:
+          - accepted_values:
+              arguments: {values: [N, NE, CO, SE, S]}
+      - name: produto
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - GASOLINA
+                  - GASOLINA ADITIVADA
+                  - ETANOL
+                  - DIESEL
+                  - DIESEL S10
+                  - DIESEL S50
+                  - GNV
+                  - GLP
+      - name: unidade
+        data_tests:
+          - accepted_values:
+              arguments: {values: ["R$ / litro", "R$ / m³", "R$ / 13 kg"]}
+      - name: preco_venda
+        description: Preço ao consumidor na unidade do produto.
+        data_tests:
+          - not_null
+          - intervalo:
+              arguments: {minimo: 0.4, maximo: 230}
+      - name: preco_compra
+        description: Preço pago pelo posto. A ANP deixou de publicar; vem vazio nos anos recentes.
+
+  - name: quarentena_precos
+    description: Registros rejeitados, com o texto original, o arquivo, a linha e os motivos.
+    columns:
+      - name: rejeicao_id
+        data_tests: [unique, not_null]
+      - name: motivo_principal
+        description: Primeiro motivo encontrado; a lista completa está em motivos.
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values:
+                  - linha_vazia
+                  - regiao_uf_invalida
+                  - municipio_ausente
+                  - cnpj_invalido
+                  - bandeira_ausente
+                  - produto_desconhecido
+                  - unidade_incompativel
+                  - data_invalida
+                  - data_fora_do_periodo_do_arquivo
+                  - preco_invalido
+                  - preco_fora_da_faixa
+                  - preco_conflitante

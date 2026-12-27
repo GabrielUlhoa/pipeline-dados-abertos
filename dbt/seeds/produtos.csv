@@ -1,0 +1,9 @@
+produto,segmento,unidade
+GASOLINA,automotivo,R$ / litro
+GASOLINA ADITIVADA,automotivo,R$ / litro
+ETANOL,automotivo,R$ / litro
+DIESEL,automotivo,R$ / litro
+DIESEL S10,automotivo,R$ / litro
+DIESEL S50,automotivo,R$ / litro
+GNV,automotivo,R$ / m³
+GLP,glp,R$ / 13 kg

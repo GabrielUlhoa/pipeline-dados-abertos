@@ -1,0 +1,89 @@
+version: 2
+
+models:
+  - name: dim_tempo
+    description: Calendário diário. A semana segue a pesquisa da ANP, de domingo a sábado.
+    columns:
+      - name: tempo_id
+        description: Data no formato AAAAMMDD.
+        data_tests: [unique, not_null]
+      - name: data
+        data_tests: [unique, not_null]
+      - name: semana_inicio
+        description: Domingo que abre a semana da pesquisa.
+        data_tests: [not_null]
+
+  - name: dim_localidade
+    description: Municípios pesquisados, com UF e região. A fonte não traz código IBGE.
+    data_tests:
+      - combinacao_unica:
+          arguments: {colunas: [uf, municipio]}
+    columns:
+      - name: localidade_id
+        data_tests: [unique, not_null]
+      - name: regiao
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments: {values: [N, NE, CO, SE, S]}
+
+  - name: dim_produto
+    description: Combustíveis pesquisados, com segmento e unidade.
+    columns:
+      - name: produto_id
+        data_tests: [unique, not_null]
+      - name: segmento
+        data_tests:
+          - accepted_values:
+              arguments: {values: [automotivo, glp]}
+
+  - name: dim_posto
+    description: >
+      Postos com histórico de bandeira e município (SCD tipo 2). Um CNPJ que vende combustível
+      e GLP tem versões separadas por segmento, pois as bandeiras são diferentes.
+    data_tests:
+      - combinacao_unica:
+          arguments: {colunas: [cnpj, segmento, valido_de]}
+    columns:
+      - name: posto_id
+        data_tests: [unique, not_null]
+      - name: bandeira
+        data_tests: [not_null]
+      - name: valido_de
+        description: Primeira coleta em que a versão foi observada.
+        data_tests: [not_null]
+      - name: valido_ate
+        description: Véspera da versão seguinte; nulo na versão atual.
+
+  - name: fato_precos
+    description: Um preço de venda por posto, produto e dia de coleta.
+    columns:
+      - name: preco_id
+        data_tests: [unique, not_null]
+      - name: tempo_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_tempo'), field: tempo_id}
+      - name: posto_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_posto'), field: posto_id}
+      - name: localidade_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_localidade'), field: localidade_id}
+      - name: produto_id
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('dim_produto'), field: produto_id}
+      - name: preco_venda
+        data_tests: [not_null]
+      - name: preco_atipico
+        description: >
+          Preço mais de 30% distante da mediana da UF e do produto na semana. É um alerta, não
+          rejeição: a maioria vem de praças caras de verdade, como São Paulo e Macaé.
+        data_tests: [not_null]

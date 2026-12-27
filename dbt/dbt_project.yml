@@ -1,0 +1,28 @@
+name: anp
+version: "1.0.0"
+config-version: 2
+profile: anp
+model-paths: [models]
+seed-paths: [seeds]
+macro-paths: [macros]
+test-paths: [tests]
+clean-targets: [target]
+flags:
+  send_anonymous_usage_stats: false
+
+vars:
+  # Limite de registros rejeitados por arquivo antes de o pipeline falhar.
+  taxa_maxima_rejeicao: 0.05
+  # Desvio em relação à mediana da UF na semana que marca o preço como atípico.
+  desvio_preco_atipico: 0.30
+
+models:
+  anp:
+    +materialized: table
+    silver:
+      +schema: silver
+    gold:
+      +schema: gold
+seeds:
+  anp:
+    +schema: referencia

@@ -1,0 +1,25 @@
+version: 2
+
+seeds:
+  - name: produtos
+    description: Produtos pesquisados pela ANP, com segmento e unidade esperada.
+    columns:
+      - name: produto
+        data_tests: [unique, not_null]
+  - name: ufs
+    description: Unidades da federação e a região de cada uma.
+    columns:
+      - name: uf
+        data_tests: [unique, not_null]
+  - name: faixas_preco
+    description: >
+      Faixa plausível por produto e época. É propositalmente larga: serve para pegar erro de
+      digitação e de unidade, não para julgar preço alto.
+    config:
+      column_types: {preco_minimo: "decimal(10,4)", preco_maximo: "decimal(10,4)"}
+    columns:
+      - name: produto
+        data_tests:
+          - not_null
+          - relationships:
+              arguments: {to: ref('produtos'), field: produto}

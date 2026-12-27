@@ -1,0 +1,28 @@
+uf,nome_uf,regiao,nome_regiao
+AC,Acre,N,Norte
+AL,Alagoas,NE,Nordeste
+AM,Amazonas,N,Norte
+AP,Amapá,N,Norte
+BA,Bahia,NE,Nordeste
+CE,Ceará,NE,Nordeste
+DF,Distrito Federal,CO,Centro-Oeste
+ES,Espírito Santo,SE,Sudeste
+GO,Goiás,CO,Centro-Oeste
+MA,Maranhão,NE,Nordeste
+MG,Minas Gerais,SE,Sudeste
+MS,Mato Grosso do Sul,CO,Centro-Oeste
+MT,Mato Grosso,CO,Centro-Oeste
+PA,Pará,N,Norte
+PB,Paraíba,NE,Nordeste
+PE,Pernambuco,NE,Nordeste
+PI,Piauí,NE,Nordeste
+PR,Paraná,S,Sul
+RJ,Rio de Janeiro,SE,Sudeste
+RN,Rio Grande do Norte,NE,Nordeste
+RO,Rondônia,N,Norte
+RR,Roraima,N,Norte
+RS,Rio Grande do Sul,S,Sul
+SC,Santa Catarina,S,Sul
+SE,Sergipe,NE,Nordeste
+SP,São Paulo,SE,Sudeste
+TO,Tocantins,N,Norte

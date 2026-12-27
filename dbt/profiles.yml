@@ -1,0 +1,10 @@
+anp:
+  target: local
+  outputs:
+    local:
+      type: duckdb
+      path: "{{ env_var('ANP_BANCO') }}"
+      threads: 1
+      settings:
+        memory_limit: "{{ env_var('ANP_DUCKDB_MEMORIA', '2GB') }}"
+        threads: "{{ env_var('ANP_DUCKDB_THREADS', '4') | int }}"
