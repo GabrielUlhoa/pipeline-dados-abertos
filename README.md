@@ -8,12 +8,12 @@ Na execução de 27/12/2026, com os 24 meses mais recentes (dez/2024 a nov/2026)
 
 | | |
 |---|---|
-| Arquivos da ANP | 24 (149 MB baixados) |
+| Arquivos da ANP | 24 (156 MB baixados) |
 | Linhas na bronze | 1.959.320 |
 | Preços válidos na silver e no fato | 1.950.206 |
 | Linhas em quarentena | 9.114 |
 | Postos (CNPJs) e municípios | 14.798 e 425 |
-| Testes | 40 no pytest e 67 no dbt |
+| Testes | 42 no pytest e 69 no dbt |
 
 ![Preço mediano por litro, semana a semana](docs/img/evolucao_semanal.png)
 
@@ -33,7 +33,7 @@ Esse comando baixa os arquivos, carrega a bronze, executa o `dbt build` com os t
 docker compose run --rm pipeline consultas
 ```
 
-Para testar em menos de um minuto e sem internet, use a amostra versionada, que grava em `data/amostra/`:
+Para testar rápido e sem internet (depois de construída a imagem), use a amostra versionada, que grava em `data/amostra/`:
 
 ```bash
 docker compose run --rm --build pipeline --amostra
@@ -148,9 +148,9 @@ erDiagram
 
 As consultas estão em [`consultas/`](consultas), e o resultado completo é gravado em `data/relatorios/`.
 
-**1. [Evolução semanal](consultas/01_evolucao_semanal.sql).** Na semana de 29/11/2026, o diesel S10 custava R$ 7,19 na mediana, 20,0% acima do mesmo período de 2025. A gasolina subiu 5,0% e o etanol, 1,8%.
+**1. [Evolução semanal](consultas/01_evolucao_semanal.sql).** Na semana de 22/11/2026, a última completa, o diesel S10 custava R$ 7,20 na mediana, 20,2% acima da mesma semana de 2025. A gasolina subiu 5,0% e o etanol, 2,3%.
 
-**2. [Etanol ou gasolina](consultas/02_etanol_ou_gasolina.sql).** O etanol compensa em 232 dos 396 municípios com pelo menos 3 postos comparáveis. A conta usa os dois preços no mesmo posto e no mesmo dia.
+**2. [Etanol ou gasolina](consultas/02_etanol_ou_gasolina.sql).** O etanol compensa em 242 dos 398 municípios com pelo menos 3 postos comparáveis. A conta usa os dois preços no mesmo posto e no mesmo dia.
 
 ![Percentual de municípios em que o etanol compensa, por UF](docs/img/etanol_compensa.png)
 
@@ -168,20 +168,20 @@ O que a fonte tem de irregular e como o pipeline trata:
 |---|---|
 | Nomes de arquivo sem padrão (`02-cados-abertos-preco-...`, arquivos sem extensão) | O período vem do texto do link na página, não da URL |
 | UTF-8 com BOM em geral, mas Windows-1252 em `ca-2021-02.csv` | Encoding detectado por arquivo e registrado na bronze |
-| CNPJ com e sem pontuação, unidade `m³` e `m3`, preço com 0 a 3 casas decimais | Padronizados na silver |
+| CNPJ com e sem pontuação, unidade `m³` e `m3`, preço com 0 a 2 casas decimais (3 em arquivos antigos) | Padronizados na silver |
 | 9.114 linhas vazias no 1º semestre de 2025 | Quarentena, motivo `linha_vazia` |
-| Razões sociais com sequência no formato de CPF (114 postos) | Número removido na silver |
+| Razões sociais com sequência no formato de CPF, às vezes sem o zero inicial | Número removido na silver |
 
-O cabeçalho e o separador (`;`) foram iguais em todos os arquivos verificados, de 2004 a 2026. Mesmo assim, o separador é detectado e o cabeçalho é conferido em cada carga.
+O cabeçalho e o separador (`;`) foram iguais nos 24 arquivos do período e em outros 7 que consultei, de 2004 a 2025. Mesmo assim, o separador é detectado e o cabeçalho é conferido em cada carga.
 
-**Quarentena.** `silver.quarentena_precos` guarda o texto original, o arquivo, a linha e a lista de motivos: linha vazia, região/UF inválida, município ou bandeira ausente, CNPJ com dígito verificador errado, produto desconhecido, unidade incompatível, data inválida ou fora do período do arquivo, preço inválido, fora da faixa ou em conflito com outro registro da mesma chave. As faixas de preço por produto e época estão em [`faixas_preco.csv`](dbt/seeds/faixas_preco.csv).
+**Quarentena.** `silver.quarentena_precos` guarda a linha como a ANP publicou, o arquivo de origem e a lista de motivos: linha vazia, região/UF inválida, município ou bandeira ausente, CNPJ com dígito verificador errado, produto desconhecido, unidade incompatível, data inválida ou fora do período do arquivo, preço inválido, fora da faixa ou em conflito com outro registro da mesma chave. As faixas de preço por produto e época estão em [`faixas_preco.csv`](dbt/seeds/faixas_preco.csv).
 
 **O pipeline para, com mensagem clara, quando:**
 
 - falta ou sobra uma coluna, ou uma linha não tem 16 campos;
-- a página da ANP não tem mais os links esperados;
+- a página da ANP não tem mais os links esperados, ou falta um mês dentro do período (para aceitar, `ANP_ACEITAR_LACUNAS=sim`);
 - um download falha depois de todas as tentativas;
-- mais de 5% das linhas de um arquivo são rejeitadas, sinal de que o formato dos valores mudou;
+- mais de 5% das linhas de um arquivo são rejeitadas (sem contar conflitos entre arquivos), sinal de que o formato dos valores mudou;
 - algum teste do dbt falha, incluindo o que concilia bronze = silver + quarentena + duplicatas.
 
 Exemplo real da mensagem, com uma coluna renomeada:
@@ -191,20 +191,30 @@ O esquema da fonte mudou em 08-dados-abertos-precos-2026-08-glp.csv. Colunas fal
 ['Valor de Venda']. Colunas inesperadas: ['Preco']. Nada deste arquivo foi carregado; [...]
 ```
 
-**Idempotência.** `test_pipeline_completo` executa tudo duas vezes, a segunda também com download forçado, e compara a contagem e o hash de todas as linhas das 8 tabelas. `test_mesmo_mes_em_dois_arquivos_nao_duplica` cobre o caso em que o semestral repete meses já coletados.
+**Idempotência.** `test_pipeline_completo` executa tudo duas vezes, a segunda também com download forçado, e compara a contagem e o hash de todas as linhas das 8 tabelas. `test_cli_com_amostra_e_consultas` repete a prova pela linha de comando. `test_mesmo_mes_em_dois_arquivos_nao_duplica` cobre o caso em que o semestral repete, e revisa, meses já coletados.
 
 ## Tempo de execução
 
-@@TEMPOS@@
+Medido em 27/12/2026 com um clone novo, pelo Docker, em um AMD Ryzen 3 3200G (4 núcleos), com outros programas em uso:
+
+| Etapa | Primeira execução | Segunda execução |
+|---|---:|---:|
+| Ingestão (24 arquivos, 156 MB) | 110,7 s | 1,5 s |
+| Carga na bronze | 19,3 s | 0,1 s |
+| `dbt build` (12 modelos e seeds, 69 testes) | 37,4 s | 32,3 s |
+| **Total** | **167,4 s** | **33,9 s** |
+
+Na segunda execução nenhum arquivo foi baixado e as contagens ficaram iguais. O tempo de ingestão depende do portal da ANP, e a construção da imagem não está incluída. Ao final, `data/` ocupava 658 MB: 149 MiB de originais e o banco DuckDB, que cresce a cada reconstrução antes de reaproveitar espaço.
 
 ## Decisões técnicas
 
 - **Semestral no meio, mensal nas pontas.** A ANP publica o mesmo dado nos dois formatos. Comparei abril de 2026: 70.078 linhas idênticas. O pipeline usa o semestral quando o semestre inteiro está no período e o mensal nos demais meses.
+- **O período identifica o arquivo, não a URL.** A ANP usa nomes irregulares e pode corrigi-los. A chave é tipo, grupo e período (`mensal/glp/2026-08`), e um link renomeado não duplica dados.
 - **Detecção de mudança pelo tamanho.** O portal não envia ETag nem Last-Modified e recusa HEAD. O cliente abre a resposta, compara o `Content-Length` com a última coleta e só lê o corpo se mudou. O hash confirma. Para o caso raro de uma revisão com o mesmo tamanho, existe `--forcar`.
 - **Ingestão incremental, transformação completa.** Baixar é lento, então só entra o que mudou. A silver e a gold são refeitas inteiras: com 2 milhões de linhas isso leva cerca de um minuto e evita os erros comuns de modelos incrementais.
-- **Histórico de bandeira (SCD tipo 2).** No período, 1.145 postos mudaram de bandeira ou de município. `dim_posto` guarda uma versão por período, para que cada preço aponte para a bandeira da época. O grão inclui o segmento, porque um CNPJ pode ser Vibra nos combustíveis e Fogás no GLP.
-- **Preço atípico é alerta, não rejeição.** Marquei os 6.803 preços a mais de 30% da mediana da UF na semana. Como 48% deles estão em São Paulo e Barueri, são praças caras, não erros. Eles ficam no fato com `preco_atipico = true`.
-- **Semana de domingo a sábado**, como na pesquisa da ANP.
+- **Histórico de bandeira (SCD tipo 2).** No período, 1.143 postos mudaram de bandeira ou de município. `dim_posto` guarda uma versão por período, para que cada preço aponte para a bandeira da época. O grão inclui o segmento, porque um CNPJ pode ser Vibra nos combustíveis e Fogás no GLP.
+- **Preço atípico é alerta, não rejeição.** Marquei os 6.803 preços a mais de 30% da mediana da UF na semana. Quase metade (48%) está em São Paulo e Barueri, praças caras. Sem evidência de erro, eles ficam no fato com `preco_atipico = true`.
+- **Só semanas completas nas análises.** A semana vai de domingo a sábado, como na pesquisa da ANP. O último mês pode acabar no meio dela (em novembro de 2026, numa segunda-feira), e comparar um dia com uma semana inteira distorce o resultado. `dim_tempo.semana_completa` marca o corte.
 - **DuckDB.** O volume cabe com folga em uma máquina e dispensa servidor. O SQL dos modelos usa funções próprias do DuckDB, então migrar para outro banco exigiria adaptação.
 - **Sem pacotes do dbt.** Os dois testes genéricos necessários estão no projeto, e o build funciona sem internet.
 
@@ -219,7 +229,7 @@ O esquema da fonte mudou em 08-dados-abertos-precos-2026-08-glp.csv. Colunas fal
 - A pesquisa da ANP é amostral. Nem todo posto e município aparece em toda semana, e a cobertura varia: a mediana nacional é dos postos pesquisados, sem ponderar por volume vendido.
 - Os dados mensais saem com semanas de atraso. O pipeline não usa os arquivos "últimas 4 semanas".
 - A fonte não traz código do IBGE. O município é identificado por nome e UF.
-- A data de troca de bandeira é a da primeira coleta com a bandeira nova, não a da troca real.
+- A data de troca de bandeira é a da primeira coleta com a bandeira nova, não a da troca real. Há idas e voltas curtas que parecem ruído de coleta, e elas também geram versões.
 - Uma revisão da ANP com exatamente o mesmo tamanho só é percebida com `--forcar`.
 - Se um teste da gold falhar, as tabelas da gold já terão sido refeitas. O comando termina com erro, mas não volta à versão anterior.
 - O DuckDB aceita um escritor por vez: feche outros programas que estejam com o banco aberto.
