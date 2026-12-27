@@ -199,12 +199,12 @@ Medido em 27/12/2026 com um clone novo, pelo Docker, em um AMD Ryzen 3 3200G (4 
 
 | Etapa | Primeira execução | Segunda execução |
 |---|---:|---:|
-| Ingestão (24 arquivos, 156 MB) | 110,7 s | 1,5 s |
-| Carga na bronze | 19,3 s | 0,1 s |
-| `dbt build` (12 modelos e seeds, 69 testes) | 37,4 s | 32,3 s |
-| **Total** | **167,4 s** | **33,9 s** |
+| Ingestão (24 arquivos, 156 MB) | 114,7 s | 1,6 s |
+| Carga na bronze | 25,1 s | 0,1 s |
+| `dbt build` (12 modelos e seeds, 69 testes) | 33,1 s | 26,0 s |
+| **Total** | **172,9 s** | **27,7 s** |
 
-Na segunda execução nenhum arquivo foi baixado e as contagens ficaram iguais. O tempo de ingestão depende do portal da ANP, e a construção da imagem não está incluída. Ao final, `data/` ocupava 658 MB: 149 MiB de originais e o banco DuckDB, que cresce a cada reconstrução antes de reaproveitar espaço.
+Na segunda execução nenhum arquivo foi baixado e as contagens ficaram iguais. O tempo de ingestão depende do portal da ANP, e a construção da imagem não está incluída. Ao final, `data/` ocupava 656 MB: 149 MiB de originais e o banco DuckDB, que cresce a cada reconstrução antes de reaproveitar espaço.
 
 ## Decisões técnicas
 
