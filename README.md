@@ -77,6 +77,7 @@ Fora do Docker, os mesmos comandos ficam em `.venv/bin/anp-pipeline`.
 ## Arquitetura
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"background": "#F3EAD6", "primaryColor": "#F3EAD6", "primaryTextColor": "#2B2118", "primaryBorderColor": "#A37426", "secondaryColor": "#E6D9BC", "tertiaryColor": "#E6D9BC", "lineColor": "#A37426", "textColor": "#2B2118", "edgeLabelBackground": "#E6D9BC", "rowOdd": "#FBF6EA", "rowEven": "#F3EAD6", "fontFamily": "EB Garamond, Georgia, serif"}}}%%
 flowchart LR
     ANP[Portal da ANP<br/>CSV e ZIP] -->|HTTP com novas tentativas| B1[Bronze em disco<br/>original + URL, data e hash]
     B1 -->|contrato de esquema| B2[(Bronze no DuckDB<br/>tudo como texto)]
@@ -84,6 +85,14 @@ flowchart LR
     B2 -->|dbt| Q[(Quarentena<br/>rejeitados e motivo)]
     S -->|dbt| G[(Gold<br/>modelo estrela)]
     G --> C[Consultas de negócio]
+    classDef fonte fill:#9BB9CE,stroke:#2B2118,color:#2B2118
+    classDef camada fill:#2F4C8A,stroke:#C09553,color:#F3EAD6
+    classDef alerta fill:#8E1E17,stroke:#C09553,color:#F3EAD6
+    classDef ouro fill:#EBD39A,stroke:#A37426,color:#2B2118
+    class ANP fonte
+    class B1,B2,S camada
+    class Q alerta
+    class G ouro
 ```
 
 - **Bronze:** o arquivo original fica intacto em `data/bronze/`, com um `.json` ao lado que guarda URL, data de coleta e SHA-256. Se a ANP revisa um arquivo, a versão antiga é mantida.
@@ -93,6 +102,7 @@ flowchart LR
 ### Linhagem
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"background": "#F3EAD6", "primaryColor": "#F3EAD6", "primaryTextColor": "#2B2118", "primaryBorderColor": "#A37426", "secondaryColor": "#E6D9BC", "tertiaryColor": "#E6D9BC", "lineColor": "#A37426", "textColor": "#2B2118", "edgeLabelBackground": "#E6D9BC", "rowOdd": "#FBF6EA", "rowEven": "#F3EAD6", "fontFamily": "EB Garamond, Georgia, serif"}}}%%
 flowchart LR
     A[bronze.arquivos] --> I
     P[bronze.precos_brutos] --> ST[stg_anp__precos] --> I[int_precos_classificados]
@@ -104,11 +114,20 @@ flowchart LR
     SP --> DL[dim_localidade] --> F
     R --> DR[dim_produto] --> F
     SP --> F
+    classDef fonte fill:#9BB9CE,stroke:#2B2118,color:#2B2118
+    classDef camada fill:#2F4C8A,stroke:#C09553,color:#F3EAD6
+    classDef alerta fill:#8E1E17,stroke:#C09553,color:#F3EAD6
+    classDef ouro fill:#EBD39A,stroke:#A37426,color:#2B2118
+    class A,P,R fonte
+    class ST,I,SP camada
+    class QP alerta
+    class DT,DP,DL,DR,F ouro
 ```
 
 ### Modelo estrela
 
 ```mermaid
+%%{init: {"theme": "base", "themeVariables": {"background": "#F3EAD6", "primaryColor": "#F3EAD6", "primaryTextColor": "#2B2118", "primaryBorderColor": "#A37426", "secondaryColor": "#E6D9BC", "tertiaryColor": "#E6D9BC", "lineColor": "#A37426", "textColor": "#2B2118", "edgeLabelBackground": "#E6D9BC", "rowOdd": "#FBF6EA", "rowEven": "#F3EAD6", "fontFamily": "EB Garamond, Georgia, serif"}}}%%
 erDiagram
     dim_tempo ||--o{ fato_precos : tempo_id
     dim_posto ||--o{ fato_precos : posto_id
@@ -158,7 +177,7 @@ As consultas estão em [`consultas/`](consultas), e o resultado completo é grav
 
 ![Diferença de preço da gasolina por bandeira](docs/img/premio_bandeira.png)
 
-Os gráficos são gerados por `scripts/gerar_imagens.py` a partir dos CSVs das consultas.
+Os gráficos são gerados por `scripts/gerar_imagens.py` a partir dos CSVs das consultas. As fontes Cinzel e EB Garamond estão em `scripts/fontes/`, sob a licença OFL.
 
 ## Qualidade dos dados
 
