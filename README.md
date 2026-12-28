@@ -22,7 +22,7 @@ Na execução de 27/12/2026, com os 24 meses mais recentes (dez/2024 a nov/2026)
 Você precisa só de Docker com o plugin Compose e de cerca de 2 GB livres em disco.
 
 ```bash
-git clone <url-do-repositorio>
+git clone https://github.com/GabrielUlhoa/pipeline-dados-abertos.git
 cd pipeline-dados-abertos
 docker compose run --rm --build pipeline
 ```
